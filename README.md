@@ -16,14 +16,17 @@ broken spellings are folded into one shape before searching, so a scan that misr
 
 On 5 December 2026 the Engine ran for the first time, on the CIA's declassified
 remote-viewing collection (`stargatefiles` at archive.org): 814 files pulled in
-seconds, 216 duplicates screened out, 578 cleared files being read. The collection
+seconds, 216 duplicates screened out, and the remaining 598 read. The completed
+first run indexed 227 documents into 3,058 passages — some 5.1 million characters
+of text. 366 files proved shorter than the Engine's 5,000-character floor and 5
+would not download; both figures stand in the ledger, not hidden. The collection
 in full runs to about 12,000 documents and some 90,000 pages (the CIA's own count,
 from its 2006 letter: 11,985 documents, 89,901 pages).
 
-`stargate-index.db` in this repository is a snapshot of that index taken on the
-evening of the first run — 133 documents and 1,707 passages at the moment of the
-snapshot, with the reading still in progress. It will be refreshed when the run
-completes. Open it with any SQLite tool, or with `search.py` below.
+`stargate-index.db` in this repository is the index from that completed first
+run — 227 documents and 3,058 passages. Open it with any SQLite tool, or with
+`search.py` below. Measured on that index: across 24 test queries, the median
+answer took 5 milliseconds and the slowest 22.
 
 ## The files
 
