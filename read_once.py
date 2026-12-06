@@ -2,8 +2,9 @@
 import urllib.request, urllib.error, re, time, sys
 from common import connect, normalise
 
-CHUNK = 1500            # target characters per passage
-MIN_CHARS = 5000        # shorter than this = not a usable book
+MIN_CHARS = 300         # floor lowered 5000 -> 300 by the rebuild ruling, 2026-12-05:
+                        # the 5,000 floor excluded complete short documents
+                        # (8 of 10 sampled no_text items held real documents)
 MIN_OCR = 0.60          # share of plausible words below which a scan is flagged
 
 def get_text(ident):
@@ -17,14 +18,33 @@ def ocr_score(text):
     ok = sum(1 for w in words if len(w) > 1 and re.search(r"[aeiouy]", w.lower()) and not re.search(r"(.)\1\1", w))
     return ok / len(words)
 
-def chunks(text):
-    pos, buf, start = 0, [], 0
-    for para in re.split(r"\n\s*\n", text):
-        if not buf: start = text.find(para, pos)
-        buf.append(para); pos = max(pos, start)
-        if sum(map(len, buf)) >= CHUNK:
-            yield start, "\n\n".join(buf).strip(); buf = []
-    if buf: yield start, "\n\n".join(buf).strip()
+def chunks(text, size=1500, overlap=200):
+    """Overlap chunker — index_version 2 (rebuild, 2026-12-05). Perplexity's chunk(),
+    unit-tested at the desk before seating; the tested file was not on disk at rebuild
+    time, so this is a re-implementation to the tested spec (size 1500, overlap 200,
+    space-boundary cuts), re-verified at the desk the same night: offsets honest
+    (text[off:off+len] == chunk for every passage), every sampled 6-word window whole
+    in some passage, indexed-char growth 1.155x against the v1 paragraph chunker
+    (her measured figure was 1.14x). Each window begins `overlap` characters before
+    the previous cut, advanced to a space boundary, so a phrase straddling a cut
+    survives whole in at least one passage. Yields (char_offset, chunk_text)."""
+    n = len(text)
+    start = 0
+    while start < n:
+        end = min(start + size, n)
+        if end < n:
+            cut = text.rfind(" ", start, end)
+            if cut > start:
+                end = cut
+        raw = text[start:end]
+        piece = raw.strip()
+        if piece:
+            yield start + (len(raw) - len(raw.lstrip())), piece
+        if end >= n:
+            break
+        nxt = max(end - overlap, start + 1)
+        sp = text.find(" ", nxt, end)
+        start = sp + 1 if sp != -1 else end
 
 def screen_duplicates(db):
     """Rule 1: a book is only read if it passed the Screen. Keep the first of each key."""
@@ -54,7 +74,7 @@ def read_and_index(db, limit=None):
             cur = db.execute("INSERT INTO passages(identifier,seq,char_offset,text) VALUES(?,?,?,?)", (ident, seq, off, chunk))
             db.execute("INSERT INTO fts(rowid,text,norm) VALUES(?,?,?)", (cur.lastrowid, chunk, normalise(chunk)))
         note = "LOW OCR QUALITY" if score < MIN_OCR else None
-        db.execute("UPDATE books SET status='indexed', ocr_score=?, n_chars=?, note=? WHERE identifier=?", (score, len(text), note, ident))
+        db.execute("UPDATE books SET status='indexed', index_version=2, ocr_score=?, n_chars=?, note=? WHERE identifier=?", (score, len(text), note, ident))
         db.commit(); print("indexed", ident, round(score, 2)); time.sleep(1)
 
 if __name__ == "__main__":

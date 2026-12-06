@@ -1,4 +1,6 @@
-"""Local search page. Run: python web.py   then open http://localhost:8000
+"""Local search page, GROUPED variant (desk-staged 2026-12-05, not yet live).
+One card per book: best passage first, with a count of further matches in that book.
+Run: python web_grouped.py   then open http://localhost:8000
 Standard library only. Needs common.py and finder.db in the same folder.
 Modes: any word (OR), all words (AND), exact phrase (in order). Results are paged, 10 per page."""
 import html, re, urllib.parse
@@ -88,6 +90,19 @@ def pager(q, mode, page, pages):
     if page < pages: parts.append(link(page + 1, "next &raquo;"))
     return "<div class=pager>" + " ".join(parts) + "</div>"
 
+def group_rows(rows):
+    """rows: (pid, identifier, title, year, seq, char_offset, text, norm_snippet) in rank order.
+    Returns one entry per book, first-seen order, best passage kept, extras counted."""
+    g, order = {}, []
+    for row in rows:
+        ident = row[1]
+        if ident not in g:
+            g[ident] = {"row": row, "extra": 0}
+            order.append(ident)
+        else:
+            g[ident]["extra"] += 1
+    return [g[i] for i in order]
+
 def render(q, mode="any", page=1):
     words = query_words(q)
     if not words: return ""
@@ -96,17 +111,20 @@ def render(q, mode="any", page=1):
     db = connect()
     total = db.execute(COUNT, (match,)).fetchone()[0]
     if not total: return "<p class=warn>No hits.</p>"
-    pages = (total + PER_PAGE - 1) // PER_PAGE
+    rows = db.execute(SQL, (S, E, match, 1000, 0)).fetchall()
+    books = group_rows(rows)
+    pages = (len(books) + PER_PAGE - 1) // PER_PAGE
     page = max(1, min(page, pages))
-    rows = db.execute(SQL, (S, E, match, PER_PAGE, (page - 1) * PER_PAGE)).fetchall()
     out = []
-    for pid, ident, title, year, seq, off, original, nsnip in rows:
+    for entry in books[(page - 1) * PER_PAGE: page * PER_PAGE]:
+        pid, ident, title, year, seq, off, original, nsnip = entry["row"]
         targets = hit_words(nsnip) or set(words)
+        more = f" &middot; {entry['extra']} more match{'es' if entry['extra'] != 1 else ''} in this book" if entry["extra"] else ""
         out.append(f"<div class=hit><b>{html.escape(title or ident)}</b> ({year})<br>{excerpt(original, targets, words if mode == 'exact' else None)}<br>"
-                   f"<span class=meta>passage {seq}, char {off} &middot; "
+                   f"<span class=meta>passage {seq}, char {off}{more} &middot; "
                    f"<a href='https://archive.org/details/{html.escape(ident)}' target=_blank>open book</a></span></div>")
-    first, last = (page - 1) * PER_PAGE + 1, (page - 1) * PER_PAGE + len(rows)
-    head = f"<p class=meta>{total} passages match; showing {first}-{last}, best first</p>"
+    first, last = (page - 1) * PER_PAGE + 1, (page - 1) * PER_PAGE + min(PER_PAGE, len(books) - (page - 1) * PER_PAGE)
+    head = f"<p class=meta>{total} passages in {len(books)} books match; showing books {first}-{last}, best first</p>"
     return head + "".join(out) + pager(q, mode, page, pages)
 
 class H(BaseHTTPRequestHandler):
