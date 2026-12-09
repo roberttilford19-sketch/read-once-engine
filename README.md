@@ -63,8 +63,8 @@ millisecond, the slowest 6.
 - `ledger.py` — reconcile the index's books, to the count
 - `verify_migration.py`, `migrate.py`, `common.py` — index integrity and upkeep
 - `test_normalise.py` — the test suite the code had to pass before it ran
-- `READ-ONCE-ENGINE-PAPER-v2.0-2026-12-06.pdf` — the design paper, version 2.0 (published 7 December 2026 at Robert Tilford's word; the December 5 draft below is its predecessor)
-- `THOUSAND-BOOK-FINDER-DRAFT-2026-12-05.pdf` — the design paper's first draft (superseded by version 2.0)
+- `READ-ONCE-ENGINE-PAPER-v2.0-2026-12-06.pdf` — the design paper, version 2.0 (published 7 December 2026 at Robert Tilford's word; its December 5 first draft was retired from this shelf on 8 December 2026 at his ruling, a byte-identical copy held in the desk's files)
+- The design paper's first draft (`THOUSAND-BOOK-FINDER-DRAFT-2026-12-05.pdf` and its `.typ` source) was retired from this shelf on 8 December 2026 at Robert Tilford's ruling; version 2.0 above is the paper of record.
 - `TRAWL-BY-THE-NUMBERS-2026-12-05.png` — the first day's figures, from the ledgers
 
 Run order: `harvest.py`, then `read_once.py`, then `search.py "your question"`.
